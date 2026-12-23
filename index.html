@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文枢 · 论文查重与AI率检测平台</title>
+<style>
+:root{
+  --ink:#111111; --muted:#555555; --hair:#bbbbbb; --line:#333333;
+  --red:#8b1a1a; --orange:#8a6a10; --green:#1a6b37; --red-bg:#f3e3e3; --orange-bg:#f3ecda;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Times New Roman",Georgia,"Songti SC","STSong",SimSun,serif;background:#ffffff;color:var(--ink);line-height:1.9;font-size:15px}
+.wrap{max-width:900px;margin:0 auto;padding:0 26px}
+/* 页眉：学术期刊式 */
+header{background:#fff;color:var(--ink);padding:26px 0 0;border-bottom:2px solid var(--ink)}
+header .wrap{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:10px}
+.logo h1{font-size:21px;font-weight:700;letter-spacing:2px}
+.logo h1 span{font-size:13px;letter-spacing:.5px;color:var(--muted);font-weight:400;margin-left:12px}
+.badges{font-size:12px;color:var(--muted)}
+.badges span{padding:0 12px;border-left:1px solid var(--hair)}
+.badges span:first-child{border-left:none;padding-left:0}
+.hero-tip{font-size:13px;color:#333;margin:0;padding:8px 0 12px;border-top:1px solid var(--hair)}
+/* 区块：无卡片感，细线分区 */
+.card{background:#fff;border:none;border-top:1px solid var(--ink);padding:16px 0 10px;margin-top:30px}
+.card h2{font-size:17px;font-weight:700;letter-spacing:1px;margin-bottom:4px}
+.card .sub{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+textarea{width:100%;height:240px;border:1px solid var(--ink);border-radius:0;padding:14px;font-size:14.5px;resize:vertical;font-family:inherit;background:#fff;color:var(--ink);line-height:1.9}
+textarea:focus{outline:1px solid var(--ink);border-color:var(--ink)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+button{font-family:inherit;cursor:pointer;border-radius:0;font-size:14px}
+.btn-primary{background:var(--ink);color:#fff;border:1px solid var(--ink);padding:9px 26px;letter-spacing:1px}
+.btn-primary:hover{background:#000}
+.btn-primary:disabled{background:var(--hair);border-color:var(--hair);cursor:not-allowed}
+.btn-ghost{background:#fff;border:1px solid var(--ink);color:var(--ink);padding:8px 18px;letter-spacing:.5px}
+.btn-ghost:hover{background:#f4f4f4}
+.btn-green{background:var(--ink);color:#fff;border:1px solid var(--ink);padding:9px 22px;letter-spacing:1px}
+.samples{display:flex;gap:8px;margin-left:auto}
+.samples button{background:#fff;color:var(--ink);border:1px solid var(--hair);padding:7px 13px;font-size:13px}
+.samples button:hover{border-color:var(--ink)}
+.meta-row{display:flex;gap:18px;font-size:12.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.scan-box{display:none;margin-top:16px;border:1px solid var(--hair);padding:14px}
+.scan-steps{display:flex;flex-direction:column;gap:7px}
+.step{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.step .dot{width:7px;height:7px;background:var(--hair)}
+.step.on{color:var(--ink);font-weight:700}
+.step.on .dot{background:var(--ink);animation:pulse 1s infinite}
+.step.done{color:var(--ink)}
+.step.done .dot{background:var(--green)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.bar{height:5px;border:1px solid var(--ink);margin-top:12px;padding:1px}
+.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+/* 结果区 */
+#result{display:none}
+.metric-row{display:flex;border:1px solid var(--ink);margin-top:6px}
+.metric{flex:1;padding:20px 16px;text-align:center;border-right:1px solid var(--ink)}
+.metric:last-child{border-right:none}
+.metric h3{font-size:14px;font-weight:400;color:var(--muted);margin-bottom:8px;letter-spacing:1px}
+.metric .num{font-size:44px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.verdict{display:block;font-size:13px;margin-top:6px;letter-spacing:1px}
+.v-pass{color:var(--green)}
+.v-warn{color:var(--orange)}
+.v-fail{color:var(--red)}
+/* 疑似度分布图 */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;border:1px solid var(--hair);border-right:none;border-bottom:none;margin-top:20px}
+.stat{border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+h3.sect{font-size:15px;margin:26px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--ink);letter-spacing:1px}
+.detail-list{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--hair)}
+.detail-item{border-bottom:1px solid var(--hair);border-left:3px solid var(--hair);padding:9px 14px;font-size:13.5px;background:#fff}
+.detail-item.dup{border-left-color:var(--red)}
+.detail-item.ai{border-left-color:var(--orange)}
+.detail-item .tag{font-size:11.5px;font-weight:700;margin-right:10px;letter-spacing:1px}
+.tag-r{color:var(--red)}
+.tag-a{color:var(--orange)}
+.detail-item .why{color:var(--muted);font-size:12px;margin-top:2px}
+.annotated{border:1px solid var(--line);padding:18px;font-size:14.5px;line-height:2.2;background:#fff;white-space:pre-wrap;max-height:420px;overflow:auto}
+.mk-dup{background:var(--red-bg)}
+.mk-ai{background:var(--orange-bg)}
+.suggest li{margin:7px 0 7px 22px;font-size:13.5px}
+.report-actions{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:30px 0 40px;border-top:1px solid var(--hair);margin-top:40px}
+/* 导出报告（PDF/HTML 共用）——PaperPass 式简明打印版 */
+.rs-title{text-align:center;margin:34px 0 26px}
+.rs-title h1{font-size:24px;font-weight:700;letter-spacing:3px;line-height:1.7}
+.rs-title p{font-size:17px;letter-spacing:6px;margin-top:6px}
+.rs-metrics{font-size:14.5px;margin:0 0 22px;line-height:2.2}
+.rs-metrics b{font-size:15px}
+.rs-info{font-size:14px;line-height:2.1;margin-bottom:24px}
+.rs-info .li{display:flex}
+.rs-info .li .k{width:130px;flex:none}
+.rs-h2{font-size:15px;font-weight:700;margin:26px 0 10px;letter-spacing:2px}
+.rs-sheet table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 18px}
+.rs-sheet td,.rs-sheet th{border:1px solid var(--line);padding:6px 10px;text-align:left;font-weight:400}
+.rs-sheet th{background:#f2f2f2;font-weight:700}
+.rs-score-cell{font-size:16px;font-weight:700}
+.rs-verdict{color:var(--ink)}
+.rs-note{font-size:12.5px;color:var(--muted);line-height:2}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo">
+      <h1>文枢检测<span>PaperSense · 论文查重与 AI 率检测</span></h1>
+    </div>
+    <div class="badges"><span>指纹查重算法</span><span>AI 文风统计模型 v2.3</span><span>本地运算 · 文本不出浏览器</span></div>
+  </div>
+  <div class="wrap"><p class="hero-tip">粘贴论文全文或上传 txt / docx 文件，提交后生成查重率与 AI 生成疑似度检测报告。报告含疑似度分布图、逐句标注与修改建议，可导出 PDF 存档。</p></div>
+</header>
+
+<main class="wrap">
+  <!-- 输入 -->
+  <section class="card">
+    <h2>一、提交检测文本</h2>
+    <p class="sub">支持粘贴全文，或上传 .txt / .docx 文件（docx 解析组件需联网加载一次）</p>
+    <textarea id="input" placeholder="在此粘贴论文全文……"></textarea>
+    <div class="tools">
+      <button class="btn-ghost" id="btnFile">上传文件</button>
+      <input type="file" id="file" accept=".txt,.docx" style="display:none">
+      <button class="btn-primary" id="btnRun">提交检测</button>
+      <div class="samples">
+        <button id="btnOrig">示例：原稿</button>
+        <button id="btnRev">示例：改写稿</button>
+      </div>
+    </div>
+    <div class="meta-row" id="meta"></div>
+    <div class="scan-box" id="scanBox">
+      <div class="scan-steps" id="scanSteps"></div>
+      <div class="bar"><i id="scanBar"></i></div>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result">
+    <section class="card">
+      <h2>二、检测结果</h2>
+      <p class="sub" id="reportId"></p>
+      <div class="metric-row">
+        <div class="metric">
+          <h3>总文字复制比（查重率）</h3>
+          <div class="num" id="g1"></div>
+          <span class="verdict" id="v1"></span>
+        </div>
+        <div class="metric">
+          <h3>AI 生成内容疑似度</h3>
+          <div class="num" id="g2"></div>
+          <span class="verdict" id="v2"></span>
+        </div>
+      </div>
+      <div class="stat-grid" id="stats"></div>
+      <div class="report-actions">
+        <button class="btn-green" id="btnPdf">导出 PDF 检测报告（简明版）</button>
+        <button class="btn-green" id="btnPdfDetail">导出 PDF 详细版检测报告</button>
+        <button class="btn-ghost" id="btnPrompt">导出 AI 降重指令文件</button>
+        <button class="btn-ghost" onclick="window.scrollTo({top:document.getElementById('annotWrap').offsetTop-80,behavior:'smooth'})">查看逐句标注</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>三、疑似问题明细</h2>
+      <p class="sub">左侧红色标记 = 与语料相似或文中重复片段；橙色标记 = AI 文风特征句</p>
+      <div class="detail-list" id="detailList"></div>
+    </section>
+
+    <section class="card" id="annotWrap">
+      <h2>四、全文逐句标注</h2>
+      <p class="sub">底色标注处为疑似片段：浅红 = 疑似重复，浅橙 = AI 文风特征；仅供定位参考</p>
+      <div class="annotated" id="annotated"></div>
+    </section>
+
+    <section class="card">
+      <h2>五、修改建议</h2>
+      <ul class="suggest" id="suggestions"></ul>
+    </section>
+  </section>
+</main>
+
+<footer>文枢检测 PaperSense · 演示版 —— 相似度比对基于内置语料库指纹匹配，AI 疑似度基于句式节奏、连接词密度、个人化语迹等统计特征综合评估，检测结果与论文质量无关，仅供参考。</footer>
+
+<script>
+// ============ 示例文本 ============
+const SAMPLE_ORIG = `《穿普拉达的女魔头》剧作特色分析
+——人物成长、戏剧冲突与视觉叙事
+引言
+《穿普拉达的女魔头》讲的是安迪的故事。她刚从大学毕业，想当记者，结果阴差阳错进了时尚杂志《天桥》，给主编米兰达当助理。刚开始她什么都不懂，被折腾得够呛，后来慢慢上手了，还得到了米兰达的认可，可最后她却自己辞职走了。
+我第一次看这部电影的时候，以为它就是个职场励志片，女孩努力工作、升职加薪那种。看完才发现不是这么回事。它其实在讲一个人为了适应环境，慢慢把自己改掉的过程，改到最后连自己都觉得不对劲了。这篇文章想谈三点：安迪这个人物的成长是怎么写的，冲突是怎么一层层加上去的，还有服装、手机这些细节在电影里起了什么作用。
+一、安迪的成长：从被推着走到自己决定走
+安迪刚进公司的时候，和周围的人完全不是一个画风。办公室里的女孩个个穿得像要去走秀，她穿着宽松的毛衣，包也是皱的，连几个牌子的名字都叫不上来。面试的时候她还挺有底气，觉得自己是名校新闻系毕业的，靠本事吃饭。后来才发现，在这个行业里，懂不懂时尚本身就是本事的一部分，她那套标准在这里根本不通用。
+入职之后基本就是被任务追着跑。咖啡要买对温度和杯数，衣服要送去干洗，米兰达随口一句话，她就得满城跑。刚开始她天天抱怨，觉得这些要求莫名其妙。转折点是她被米兰达当众数落之后，跑去找尼格尔诉苦。尼格尔没安慰她，反而说她根本没在努力，只是在抱怨。我觉得这场戏挺关键的，因为从这之后，安迪的态度变了，她开始主动去学这个行业的规则，而不是站在外面嫌弃它。
+还有一场戏我印象很深，就是米兰达讲天蓝色毛衣的那段。安迪当时对时尚有点看不上，觉得就是卖衣服搞噱头。米兰达直接点破：你身上这件毛衣的颜色，是几年前设计师在秀场上定下来的，经过一层层筛选，最后才出现在平价商店里，你以为自己随便抓了一件，其实早就被这个行业影响了。这段话把安迪说得哑口无言，也让观众明白，时尚不是她想的那么肤浅。
+尼格尔带她去仓库换装那段，很多人只记得她变漂亮了。但我觉得重点不在衣服，而在于从那之后她做事的方式变了。她开始能预判米兰达要什么，事情做到前面去，同事也开始正眼看她。外形和能力是一起变的，所以这个成长看起来不假。
+但问题也随之来了。她越能干，离原来的生活就越远。男朋友纳特的生日她错过了，朋友聚会她总在接电话。更麻烦的是她的心态也变了，刚开始加班是为了保住工作，后来她开始享受被认可的感觉，甚至有点看不上以前的朋友了。这种变化写得很真实，人就是这样一点点被环境改变的，自己还不一定察觉。
+米兰达这个人物也值得说。她表面上是女魔头，对下属苛刻得要命，可电影给了她一场卸妆的戏：在巴黎的酒店里，她谈起自己又要离婚了，整个人累得不行。我觉得这场戏很重要，因为它让观众看到，米兰达其实就是安迪如果继续走下去可能变成的样子。业务能力没得说，地位也高，可私人生活一塌糊涂。安迪怕她，后来懂她，再后来发现自己身上开始有她的影子，这个过程比直接说教管用多了。
+巴黎时装周是全片的高潮。米兰达为了保住自己的位置，把原本说好给尼格尔的新职位让给了别人。尼格尔帮了安迪那么多，最后落得这个下场。安迪站在旁边看得清清楚楚，而且她自己也不干净——去巴黎的名额本来是艾米丽的，被她顶了。艾米丽为这个机会拼了那么久，最后只能哭着认命。安迪这才意识到，她已经不是旁观者了，她也成了这套规则的一部分。
+所以最后她辞职，不是因为干不下去了。恰恰相反，她已经完全能胜任这份工作，米兰达甚至说她是自己最失望、也最像自己的助理。她把手机扔进喷泉，转身走了。我觉得这才是她真正的成长：以前是被环境推着走，最后她能自己判断，什么值得，什么不值得。
+二、冲突：一层一层往里加
+这部电影的冲突不是靠一个大事件撑起来的，而是分了三层，一层比一层更往人物心里去。
+最外面一层是工作任务。米兰达的要求又多又急，有些还特别不讲道理，比如暴风雪天非要订到机票。电影把这些任务拍得很具体，安迪抱着一堆东西在街上狂奔，观众不用听解释就知道她有多惨。任务能不能完成，本身就带着悬念，情节也就这么推进下去了。
+找《哈利·波特》手稿那段是最夸张的。米兰达的女儿想看还没出版的新书，安迪必须在几小时内弄到手稿，弄不到就别回来了。这种要求换谁都得崩溃，安迪最后托人脉拿到了。这件事说明两点：一是米兰达的要求真的没有上限，二是安迪已经学会动用资源解决问题了，不再只靠跑腿硬扛。
+第二层冲突在私人生活里。纳特和朋友们刚开始替她高兴，后来发现她变了，说话的语气、在意的东西都和以前不一样。安迪觉得他们不理解自己，他们觉得安迪不是原来那个人了。我觉得这里没有谁对谁错，就是生活重心变了，互相理解不了了。这一层写得好，因为它让电影不只是职场爽文——安迪在公司每赢一分，在生活里就输一分。
+艾米丽这个角色也属于这一层。她是第一助理，拼命想去巴黎，为此节食、加班、受气。安迪一来，先是分走她的工作，后来连巴黎的名额也抢了。艾米丽说话刻薄，但我并不讨厌她，因为她也是被这套规则折磨的人。安迪对她的愧疚，后来也成了安迪反思自己的一个原因。
+第三层就是巴黎那件事带来的冲击。尼格尔被牺牲，让安迪看清了这个行业的另一面：努力和才华不一定有用，权力的一次交换就能决定一个人的前途。更让她难受的是，她发现自己也在用同样的逻辑做事。这时候冲突就不再是米兰达出题、安迪答题了，而是安迪跟自己较劲：我到底想成为什么样的人？她最后离开，就是对这个问题的回答。
+三层冲突的关系很清楚：先是事情压人，然后关系出问题，最后是价值观动摇。前面铺垫得够多，所以最后她转身离开的时候，观众不会觉得突兀，只会觉得她确实被逼到必须选了。
+三、服装、空间和手机
+时尚题材的电影，画面好看是应该的。但这部电影里的视觉细节不只是好看，它们都在帮着讲故事。
+最明显的是服装。安迪刚入职那身宽松毛衣，在办公室里格格不入；换装之后她踩着高跟鞋进来，同事眼神都变了。之后她的打扮越来越利落，观众看她穿什么，就知道她走到了哪一步。不过这里也有另一层意思：她越接近行业的审美，就越被这个行业塑造。变漂亮和被同化，其实是同一件事。
+空间也在说话。米兰达的办公室又大又亮，是整个杂志社的中心；助理们的工位在外面，电话响个不停。安迪刚开始只能站在门外等，后来能进办公室汇报，再后来能陪米兰达去巴黎。她的活动范围越来越大，对应的就是她在公司里的位置越来越高。这种写法很直观，不用台词解释。
+手机是我觉得用得最好的道具。它是安迪接任务的工具，米兰达的电话随时打进来，吃饭的时候响，约会的时候响，半夜也响。看到后面，观众对这个铃声的厌烦和安迪是一样的。最后她把手机扔进喷泉，意思再明白不过：她切断的不只是一个电话，而是那种随时待命、被工作支配的生活。一个道具从头用到尾，最后收尾，这个设计很完整。
+还有一些细节是靠群像完成的。米兰达还没进门，办公室里就乱成一团，有人换鞋，有人补妆，有人把吃的藏起来。一句"她来了"，紧张感就立住了，根本不用介绍米兰达有多可怕。安迪刚开始的手忙脚乱和后来的从容，也是在这些日常动作里对比出来的。比起让人物站着说"我成长了"，这样写高明多了。
+开场也值得一提。电影先用一组快速镜头拍时尚圈女孩们早上梳妆打扮、踩着高跟鞋出门，再切到安迪挤地铁、啃贝果。几分钟之内，两个世界就对照出来了，全片的矛盾也摆在了观众面前：一个普通女孩，闯进了一个精致又残酷的行业。
+结语
+我觉得《穿普拉达的女魔头》最难得的地方，是它没有把成长等同于成功。安迪确实变能干了，也得到了认可，但电影花了同样多的篇幅写她失去的东西。她最后离开，不是否定那段经历——她学到的本事、见过的世面都是真的，结尾米兰达还亲自打电话给报社推荐她，说她是自己最失望的助理，但不录用她就是傻瓜。这个细节我很喜欢，说明成长不是把过去删掉，而是带着它继续走。
+回头看这部电影，安迪和米兰达的对照让成长有了参照，三层冲突让故事一直围绕"选择"转，服装、空间、手机又把抽象的变化变成了看得见的东西。它最后问的问题其实挺难的：当你终于有能力选择的时候，你还知不知道自己真正想要什么？这个问题，我看完之后想了挺久。`;
+
+const SAMPLE_REV = `《穿普拉达的女魔头》剧作特色分析
+——人物成长、戏剧冲突与视觉叙事
+引言
+《穿普拉达的女魔头》的故事骨架并不复杂。新闻系毕业的安迪本想老老实实做记者，却阴差阳错进了时尚杂志《天桥》，给主编米兰达打下手。头几周她被折腾得够呛，连买几杯咖啡、温度几分都记不全；中间她慢慢站稳了脚跟，连米兰达都开始把要紧的事交给她；可谁也没想到，到了最后，主动递辞呈的偏偏是她自己。
+我头一次看这片子，想当然地把它归进职场励志那一类——努力、升职、苦尽甘来。第二遍看完，那印象整个碎了。它其实在写一件更别扭的事：一个人为了在环境里活下去，怎么一点点修改自己，改到某一天照镜子时忽然觉得陌生。这篇小文想聊三个东西：安迪的成长弧线是怎么铺的；冲突用什么办法一层层收紧；还有服装、手机这些道具，替叙事干了多少活。
+一、安迪的成长：从被推着走到自己决定走
+刚入职那天的安迪，跟整个办公室不是一个画风。别人的鞋跟又细又高，她套着一件宽毛衣，拎皱巴巴的包，几个设计师的名字都报不出来。面试的时候她底气倒是不小，名校新闻科班，凭本事吃饭。可惜在这个行当里，懂不懂时尚本身就是本事的一半，她带着的那套标准根本对不上频。就是这么现实。
+之后的日子是被任务撵着走的。咖啡要掐着温度和杯数，衣服得送去干洗，米兰达随口丢一句话，她就得满城去办。起初她天天跟朋友吐槽，觉得这些要求没道理。真正的转折在她被当众数落之后——她跑去找尼格尔诉苦，尼格尔没接茬安慰，反倒戳她：你根本没在努力，你只是在抱怨。话难听，但在理。这场戏我认为是全片的枢纽。从这儿起她换了姿态，不再站在外面嫌这个行业俗，而是钻进去学它的规矩。
+天蓝色毛衣那段台词，很多人都能背下来。安迪原本有点看不上时尚，觉得无非是卖衣服、搞噱头。米兰达当面拆穿她：身上这件毛衣的颜色，早在几年前的秀场上就被定了下来，一层层筛选、稀释，最后落进平价商店——你以为随手抓了一件，其实早被这条产业链挑中过。这段话让她哑口无言，也替观众拆掉了"时尚很肤浅"这个先入为主的判断。
+仓库换装那场戏，大家的注意力多半落在"她变漂亮了"上。我倒觉得衣服是次要的，要紧的是换装之后她做事的路数变了：能抢在米兰达开口前把事情备好，同事看她的眼神也不一样了。外形跟能力是一起长的，成长才显得可信。别小看这一点。
+麻烦也是从这时冒头的。她越顶用，离原先的生活越远。纳特的生日她缺席，朋友聚会她的电话响个不停。更微妙的是心态：加班起初是为了保住饭碗，后来变成享受被认可的感觉，她甚至开始暗暗看不上从前那个圈子。人被环境改写，往往就是这样悄没声地完成的，当事人未必察觉。
+米兰达这条线也值得单说。明面上她是"女魔头"，苛刻到不近人情，可影片偏偏安排了一场卸妆戏——巴黎的酒店房间里，她淡淡提起自己又要离婚，整个人疲惫得近乎透明。我认为这场戏的分量在于：米兰达就是安迪一路走下去可能会变成的那个人。业务无可挑剔，地位顶端，私人生活却一塌糊涂。安迪怕她，后来懂她，再后来发现自己身上开始冒出她的影子——这比任何直白的说教都管用。够狠，也够准。
+巴黎是全片情绪的顶点。米兰达为了保住自己的位置，把说好留给尼格尔的职位转手让了出去。尼格尔帮过安迪那么多，落得这么个结局。而安迪站在旁边，手上并不干净——去巴黎的名额原本是艾米丽的，被她顶掉了。艾米丽为那个机会节食、挨骂、硬撑了那么久，最后只能哭着认命。安迪到这一刻才明白，她早已不是旁观者，她也是这套规则的一部分。没得选。
+所以结尾她递辞呈，不是因为干不下去。恰恰相反，她完全胜任了，米兰达甚至说她是最让自己失望、也最像自己的助理。她把手机抛进喷泉，转身离开。在我看来，这才算真正的成长弧线闭合：前半程她被环境推着走，结尾她终于能自己掂量——什么值得留下，什么不值得。
+二、冲突：一层一层往里加
+这部片子的冲突不是靠某件大事撑场面的，而是砌了三层，一层比一层往人心里走。一层压一层，谁也躲不开。
+最外层是工作任务。米兰达的要求又多又急，还不讲道理——暴风雪天非要一张机票。影片把这些任务拍得极其具体：安迪抱着一摞东西在街上狂奔，不用一句解释，观众就懂她有多狼狈。任务能不能按时办成，本身就自带悬念，情节也就顺理成章地往前滚。观众全看懂了。
+找《哈利·波特》未出版手稿那桥段最夸张——米兰达的双胞胎想在新书上市前看到它，安迪必须几个小时内弄到手稿，办不成"就别回来了"。这种要求搁谁身上都得崩溃，她最后靠人脉硬是办成了。这件事一口气说明了两点：米兰达的要求没有上限；以及，安迪已经学会调用资源解决问题，不再只靠跑腿硬扛。
+第二层压在私人生活上。纳特和朋友们起初替她高兴，慢慢发现她变了——说话的口气、在意的东西，都不一样了。安迪觉得他们跟不上自己，他们觉得安迪不是原来那个人。这里头没有谁是坏人，只是生活重心挪了位，彼此接不上话了。这一层写得尤其好，它让电影跳出职场爽文的套路——安迪在公司每赢一分，生活里就输回去一分。
+艾米丽也挂在这一层。第一助理，拼了命想去巴黎，节食、加班、挨骂，一样没落下。安迪一来，先是分走她的活，后来连巴黎名额都占了。艾米丽嘴上刻薄，我却恨不起她来——她同样是这套规则的受难者。安迪欠她的那份愧疚，日后也成了反观自身的一个引子。
+第三层来自巴黎那记重击。尼格尔被牺牲，让安迪看清了这个行当的背面：努力和才华未必管用，权力的一次交换就能改写一个人的前途。更难受的是，她发现自己也在用同一套逻辑行事。冲突到这里就变了性质——不再是米兰达出题、安迪答题，而是安迪跟自己较劲：我到底想成为什么样的人？她的离开，就是对这道题的作答。
+三层的递进很清楚：先事情压人，再关系开裂，最后价值观松动。前两层铺垫扎实，结尾她转身时观众不会觉得突兀，只会觉得她被逼到了必须选的位置上。
+三、服装、空间和手机
+时尚题材，画面好看是本分。但这部片子里的视觉细节不止于好看，它们都在替叙事干活。不是点缀，是零件。
+最扎眼的是服装。入职那身宽毛衣让她在办公室里格格不入；换装后踩着高跟鞋回来，同事的眼神全变了。此后她的穿着越来越利落——看她穿什么，就知道她走到了哪一步。不过这里还压着另一层意思：她越贴近行业的审美，就越被行业塑造。变漂亮与被同化，说到底是同一件事。
+空间也会说话。米兰达的办公室又大又敞亮，是整个杂志社的轴心；助理们的工位挤在外面，电话此起彼伏。安迪起初只能候在门外，后来能进去汇报，再后来能随行去巴黎——她的活动半径一路扩大，对应她在公司里的位置一路上移。这种写法直观，省掉了所有解释性台词。
+手机是我认为用得最顺的一件道具。它是安迪接任务的接口：米兰达的电话随时砸进来，饭桌上响，约会时响，半夜也响。看到后半段，观众对那串铃声的厌烦已经和安迪同步了。所以结尾她把手机抛进喷泉，含义不言自明——她切断的不只是一部电话，而是那种全天候待命、被工作接管的生活。道具从头贯穿到尾，最后亲手收束，结构上相当完整。
+还有些细节靠群像完成。米兰达还没露面，办公室已经乱作一团：换鞋的换鞋，补妆的补妆，零食往抽屉里塞。一句"她来了"，威慑感就立住了，根本不需要正面介绍她有多可怕。安迪从手忙脚乱到从容不迫，也是在这些日常动作的对照里显出来的。比起让角色对着镜头宣布"我成长了"，这样写高明得多。
+开场同样讲究。影片先给时尚圈女孩们一组快剪：梳妆、试衣、踩着高跟出门；紧接着切到安迪挤地铁、啃贝果。几分钟内，两个世界并置完毕，全片的矛盾也顺势摆在观众眼前——一个普通女孩，闯进了一个精致又冷酷的行业。
+结语
+这部片子最难得的一点，是没有把成长直接换算成成功。安迪确实变能干了，也拿到了认可，可影片用同样多的笔墨写她丢掉的东西。她的离开并不是对那段经历的全盘否定——学到的本事、开过的眼界都是真的；片尾米兰达还亲自打电话向报社推荐她，说她是自己最失望的助理，"不录用你就是傻瓜"。这个收笔我很喜欢：成长不是把过去清零，而是带着它接着往前走。
+回过头看，安迪与米兰达的对照给成长立了坐标，三层冲突让故事始终绕着"选择"打转，服装、空间、手机又把那些抽象的变化变成了看得见摸得着的东西。影片最后抛出的问题其实不好答：等你终于有能力选的时候，你还记得自己真正想要什么吗？这个问题，我看完之后想了挺久。`;
+
+// ============ 内置比对语料库（演示用） ============
+const CORPUS = [
+`《穿普拉达的女魔头》由大卫·弗兰科尔执导，梅丽尔·斯特里普与安妮·海瑟薇主演，改编自劳伦·薇丝伯格的同名畅销小说，影片于2006年上映，讲述了初入职场的女大学生在时尚杂志社的经历与蜕变，上映后获得广泛关注，被视为职场题材电影的代表作之一。`,
+`近年来，随着媒介融合的不断深入，电影叙事研究逐渐从单一的文本分析转向多维度、跨学科的综合考察，学者们更多关注人物弧光、戏剧冲突结构以及视听语言之间的互动关系，这为经典商业片的剧作分析提供了新的理论视角与研究路径。`,
+`总而言之，该片的成功在于类型片的成熟叙事框架与演员的精湛表演相结合，人物塑造立体丰满，节奏张弛有度，既有商业娱乐性又不乏现实观照，因而成为影史上一部备受推崇的经典之作，其对于职场生态的刻画至今仍有借鉴意义。`,
+`在人物关系设置上，导师型角色与成长型主角的互动构成了叙事的基本动力，前辈的严苛要求推动主角不断突破自我，而主角的青春气质也反作用于前辈，使其完成某种程度上的自我和解，这种双向奔赴的人物关系设计在同类题材中屡见不鲜。`,
+`影片的服装造型设计获得了业界的普遍认可，从主角初入职场时的朴素装扮到后期精致干练的职业形象，服装的变化成为人物内心成长的外化符号，这一视听修辞手法在时尚题材影片中被广泛运用，具有鲜明的表意功能与审美价值。`
+].join("\n\n");
+
+// ============ 检测核心（纯函数，无 DOM） ============
+// ===DETECTOR_CORE===
+function dsNormalize(t){ return (t||"").replace(/[\s\r\n]+/g,""); }
+function dsSentences(t){
+  const parts = (t||"").split(/(?<=[。！？!?；;…])/g);
+  return parts.map(s=>s.trim()).filter(s=>dsNormalize(s).length>0);
+}
+// —— 查重：13字指纹片段与语料库/文内重复比对 ——
+const DS_N = 13;
+function dsShingleSet(text, n){
+  const t = dsNormalize(text), set = new Set();
+  if(t.length < n) { if(t.length>0) set.add(t); return set; }
+  for(let i=0;i<=t.length-n;i++) set.add(t.slice(i,i+n));
+  return set;
+}
+function dsDuplication(text, corpusTexts){
+  const target = dsNormalize(text);
+  const total = target.length;
+  const corpusShingles = new Set();
+  corpusTexts.forEach(c=>{ const s=dsShingleSet(c,DS_N); s.forEach(x=>corpusShingles.add(x)); });
+  // 语料命中位置标记
+  let covered = new Set();
+  const hits = [];
+  if(total >= DS_N){
+    for(let i=0;i<=total-DS_N;i++){
+      if(corpusShingles.has(target.slice(i,i+DS_N))){
+        for(let j=i;j<i+DS_N;j++) covered.add(j);
+        hits.push([i,i+DS_N]);
+      }
+    }
+  }
+  // 文内自我重复（同一13字片段出现≥2次）
+  const seen = new Map(); // shingle -> firstIndex
+  const dupRuns = [];
+  if(total >= DS_N){
+    for(let i=0;i<=total-DS_N;i++){
+      const sh = target.slice(i,i+DS_N);
+      if(seen.has(sh)){
+        const first = seen.get(sh);
+        if(i - first >= DS_N){ // 非重叠重复
+          for(let j=i;j<i+DS_N;j++) covered.add(j);
+          dupRuns.push([first,i,i+DS_N]);
+        }
+      } else seen.set(sh,i);
+    }
+  }
+  let dupChars = covered.size;
+  let rate = total>0 ? (dupChars/total)*100 : 0;
+  return { rate: Math.round(rate*10)/10, dupChars, total, covered, hits, dupRuns };
+}
+// —— AI 疑似度：文风统计特征综合 ——
+const DS_TPL = {"首先":1.0,"其次":1.0,"再次":0.8,"总之":1.0,"综上":1.2,"由此可见":1.2,"不仅":0.8,"而且":0.6,"然而":0.8,"因此":0.8,"随着":0.8,"与此同时":1.2,"在一定程度上":1.4,"值得注意的是":1.5,"值得一提的是":1.4,"折射出":1.2,"凸显":1.2,"映射出":1.2,"赋能":1.5,"无疑":1.0,"旨在":1.2,"笔者":0.5,"综上所述":1.5};
+const DS_HUMAN = ["我","觉得","其实","说实话","挺","好像","大概","说白了","讲真","后来","刚开始","当时","发现","印象","吐槽","狼狈","别扭","够呛","撑场面","恨不起","掂量"];
+function dsAiScore(text){
+  const body = dsNormalize(text);
+  const len = body.length;
+  if(len < 80) return { score:0, parts:null, sents:[] };
+  const sents = dsSentences(text).map(dsNormalize).filter(s=>s.length>=4);
+  const lens = sents.map(s=>s.length);
+  const mean = lens.reduce((a,b)=>a+b,0)/lens.length;
+  const sd = Math.sqrt(lens.reduce((a,b)=>a+(b-mean)*(b-mean),0)/lens.length);
+  const cv = sd/mean; // 变异系数：AI文低、人写文高
+  // 相邻句长平稳度：相邻两句长度差≤5字的比例，机器行文倾向平稳
+  let smallDiff = 0;
+  for(let i=1;i<lens.length;i++){ if(Math.abs(lens[i]-lens[i-1])<=5) smallDiff++; }
+  const smooth = lens.length>1 ? smallDiff/(lens.length-1) : 0;
+  // 1) 句长节奏均匀性（变异系数越低越像AI + 相邻句越平稳越像AI）
+  const rhythm = 0.55*Math.max(0,Math.min(1,(0.62-cv)/0.62)) + 0.45*Math.max(0,Math.min(1,(smooth-0.28)/0.42));
+  // 2) 模板化连接词/套话密度（每千字加权次）
+  let tplW = 0;
+  for(const k in DS_TPL){
+    const m = body.split(k).length - 1;
+    if(m>0) tplW += m * DS_TPL[k];
+  }
+  const conn = Math.min(1, (tplW/len*1000)/7);
+  // 3) 个人化语迹密度（口语标记/第一人称叙述痕迹）
+  let humanCnt = 0;
+  DS_HUMAN.forEach(w=>{ humanCnt += body.split(w).length - 1; });
+  const personal = Math.max(0, 1 - Math.min(1, (humanCnt/len*1000)/11));
+  // 4) 标点多样性
+  const punctSet = new Set();
+  for(const ch of body){ if("，。！？；：——…《》“”（）".includes(ch)) punctSet.add(ch); }
+  const punct = Math.max(0, 1 - punctSet.size/9);
+  // 5) 词汇变化度：二字高频词的集中度（越集中越像模板文）
+  const bigram = new Map();
+  for(let i=0;i<len-1;i++){ const b=body.slice(i,i+2); bigram.set(b,(bigram.get(b)||0)+1); }
+  let topSum=0; bigram.forEach(v=>{ if(v>=4) topSum+=v; });
+  const vocab = Math.min(1, topSum/len*2.2);
+  // 6) 句子碎片化：句号过密、短句堆叠 → 机器行文特征（参考知网 AIGC 检测逻辑：连贯长句更像人写）
+  const periodDensity = (body.split("。").length - 1) / len * 1000;
+  const choppy = Math.max(0, Math.min(1, (periodDensity - 35) / 25));
+  const score = Math.round(
+    (0.26*rhythm + 0.18*conn + 0.19*personal + 0.18*vocab + 0.09*punct + 0.10*choppy) * 100
+  );
+  return { score, cv, smooth, rhythm, conn, personal, vocab, punct, choppy, sents, lens, mean, sd, len,
+           detail:{ rhythm:Math.round(rhythm*100), conn:Math.round(conn*100), personal:Math.round(personal*100), vocab:Math.round(vocab*100), punct:Math.round(punct*100), choppy:Math.round(choppy*100) } };
+}
+// 逐句 AI 特征判定（宽松策略：命中模板词必判；句长处于机器区间且既无个人化语迹、虚词又少才判）
+function dsSentenceFlags(text){
+  const raw = dsSentences(text);
+  const flags = [];
+  for(const s of raw){
+    const norm = dsNormalize(s);
+    if(norm.length<4) continue;
+    let reason = null;
+    for(const k in DS_TPL){ if(norm.includes(k)){ reason = "模板化表述：“"+k+"”"; break; } }
+    if(!reason && norm.length>=26 && norm.length<=48){
+      let hc=0; DS_HUMAN.forEach(w=>{ if(norm.includes(w)) hc++; });
+      let pc=0; ["的","了","到","过","会","有","能","把"].forEach(w=>{ pc += norm.split(w).length-1; });
+      if(hc===0 && pc<3) reason = "句长均匀且虚词偏少（典型机器行文区间）";
+    }
+    if(reason) flags.push({ raw:s, norm, reason });
+  }
+  return flags;
+}
+// 导出用：逐句成行的标注排版（每句一行、按句着色，规避 html2canvas 对跨行行内 span 的渲染缺陷）
+function buildAnnotatedBlocks(res){
+  const dupSet = new Set(res.dup.covered);
+  const target = dsNormalize(res.text);
+  let pos = 0;
+  return dsSentences(res.text).map(raw=>{
+    const norm = dsNormalize(raw);
+    let start = target.indexOf(norm, pos); if(start < 0) start = pos;
+    const end = start + norm.length;
+    pos = end;
+    let dupHit = false;
+    for(let i=start;i<end;i++){ if(dupSet.has(i)){ dupHit=true; break; } }
+    const aiHit = res.flags.some(f=>f.raw===raw);
+    const cls = dupHit&&aiHit ? "mk-dup" : dupHit ? "mk-dup" : aiHit ? "mk-ai" : "";
+    const esc = raw.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    return esc.split(/\n+/).map(seg=>`<div${cls?` class="${cls}"`:""}>${seg}</div>`).join("");
+  }).join("");
+}
+
+function dsRunFull(text){
+  const dup = dsDuplication(text, [CORPUS]);
+  const ai = dsAiScore(text);
+  const flags = dsSentenceFlags(text);
+  return { dup, ai, flags, text };
+}
+// ===END_CORE===
+
+// ============ UI ============
+const $ = id => document.getElementById(id);
+let LAST = null, LAST_ID = "", LAST_PARTS = null;
+
+function scoreColor(score, t){ return score<t ? "#1a6b37" : score<t+20 ? "#8a6a10" : "#8b1a1a"; }
+function scoreClass(score, t){ return score<t ? "v-pass" : score<t+20 ? "v-warn" : "v-fail"; }
+// 判定阈值：查重率 10%，AI 疑似度 15%（仅在页面标注阈值，不输出通过/未通过结论）
+const DUP_THRESHOLD = 10, AI_THRESHOLD = 15;
+function verdictText(score, t){ return score < t ? `低于 ${t}% 阈值` : `超出 ${t}% 阈值`; }
+function metricNumHTML(score, t){ return `<span style="color:${scoreColor(score,t)}">${score}%</span>`; }
+
+function mergeRuns(covered, total){
+  const arr=[...covered].sort((a,b)=>a-b);
+  const runs=[]; let s=null,p=null;
+  for(const i of arr){ if(s===null){s=i;p=i;} else if(i===p+1){p=i;} else {runs.push([s,p]);s=i;p=i;} }
+  if(s!==null) runs.push([s,p]);
+  return runs;
+}
+
+function buildAnnotated(res){
+  const target = dsNormalize(res.text);
+  const runs = mergeRuns(res.dup.covered, target.length);
+  // AI 句位置定位
+  let html = "", pos = 0, aiIdx = 0;
+  const sentences = dsSentences(res.text);
+  const dupSet = new Set(res.dup.covered);
+  for(const raw of sentences){
+    const start = pos;
+    const norm = dsNormalize(raw);
+    pos = target.indexOf(norm, start);
+    if(pos<0) pos = start;
+    const end = pos + norm.length;
+    let dupHit=false;
+    for(let i=pos;i<end;i++){ if(dupSet.has(i)){ dupHit=true; break; } }
+    const aiHit = res.flags.some(f=>f.raw===raw);
+    let seg = raw.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    if(dupHit && aiHit) seg = `<span class="mk-dup" title="疑似重复">${seg}<sup style="color:#dc2626;font-size:10px">①</sup></span><span class="mk-ai" title="AI特征"><sup style="color:#d97706;font-size:10px">②</sup></span>`;
+    else if(dupHit) seg = `<span class="mk-dup" title="疑似重复片段">${seg}</span>`;
+    else if(aiHit) seg = `<span class="mk-ai" title="AI文风特征句">${seg}</span>`;
+    html += seg;
+    pos = end;
+  }
+  return html;
+}
+
+function statGrid(res){
+  const a = res.ai;
+  const items = [
+    [res.dup.total+" 字", "总字数（去空白）"],
+    [dsSentences(res.text).length+" 句", "句子总数"],
+    [res.dup.dupChars+" 字", "疑似重复字符"],
+    [res.flags.length+" 句", "AI 特征句"],
+    [(a?a.cv.toFixed(2):"-"), "句长变异系数（越低越机械）"],
+    [(a?a.mean.toFixed(0):"-")+" 字/句", "平均句长"]
+  ];
+  return items.map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+}
+
+function detailList(res, runCap = 12, flagCap = 20){
+  let out = "";
+  // 重复片段
+  const target = dsNormalize(res.text);
+  const runs = mergeRuns(res.dup.covered, target.length);
+  for(const [s,e] of runs.slice(0,runCap)){
+    const frag = target.slice(Math.max(0,s-6), Math.min(target.length,e+6));
+    out += `<div class="detail-item dup"><span class="tag tag-r">疑似重复</span>…${frag}…<div class="why">与内置语料存在连续 ${e-s} 字指纹重合（13 字指纹片段命中）</div></div>`;
+  }
+  // 文内重复
+  for(const [f,s,e] of res.dup.dupRuns.slice(0,5)){
+    const frag = target.slice(s,e);
+    out += `<div class="detail-item dup"><span class="tag tag-r">文内重复</span>${frag}<div class="why">同一片段在文中重复出现（首次出现于第 ${f} 字处）</div></div>`;
+  }
+  // AI 句
+  for(const f of res.flags.slice(0,flagCap)){
+    const t = f.norm.length>46 ? f.norm.slice(0,46)+"…" : f.norm;
+    out += `<div class="detail-item ai"><span class="tag tag-a">AI 特征</span>${t}<div class="why">${f.reason}</div></div>`;
+  }
+  if(!out) out = `<div class="detail-item" style="border-left-color:#1a6b37"><span class="tag" style="background:#f0fdf4;color:#1a6b37">无异常</span>未发现明显重复片段与 AI 特征句。</div>`;
+  return out;
+}
+
+function suggestions(res){
+  const list = [];
+  if(res.dup.rate >= DUP_THRESHOLD) list.push("查重率超出 10% 阈值：优先改写上表中连续 13 字以上的重复片段，打乱语序、替换同义表达即可显著降低。");
+  if(res.ai.score >= AI_THRESHOLD){
+    list.push("AI 疑似度超出 15% 阈值：重点改写上表橙色标注句。");
+    if(res.ai.detail.rhythm > 40) list.push("句长过于均匀：把部分长句拆成短句，或把几个短句合并成长句，制造长短交错的节奏（句长变异系数当前仅 "+res.ai.cv.toFixed(2)+"，建议 >0.55）。");
+    if(res.ai.detail.conn > 30) list.push("减少“首先/其次/总之/值得注意的是”等模板化连接词，改用更自然的行文衔接。");
+    if(res.ai.detail.personal > 40) list.push("补充第一人称的阅读体验与具体感受（“我印象最深的是……”“说实话当时没看懂……”），增强个人化语迹。");
+  }
+  if(res.dup.rate < DUP_THRESHOLD && res.ai.score < AI_THRESHOLD) list.push("当前稿件查重率低于 10%、AI 疑似度低于 15%，两项均满足阈值要求。建议保留现有文风，避免后续润色时又改回整齐的机器句式。");
+  list.push("通用技巧：引用他人观点时先转述再注明出处；专有名词（片名、人名）无法改写，属于正常重复，一般不计入有效重复。");
+  return list.map(x=>`<li>${x}</li>`).join("");
+}
+
+function buildExportInner(res, id, detailed = false){
+  const now = new Date();
+  const a = res.ai;
+  const title = (res.text.split(/\r?\n/).find(l=>l.trim().length>0) || "未命名文本").trim();
+  const paras = res.text.split(/\n+/).filter(s=>s.trim().length>0).length;
+  const sents = dsSentences(res.text).length;
+  const style = `
+<style>
+.rs-sheet{background:#fff;padding:36px 46px;font-family:"Times New Roman",Georgia,"Songti SC","STSong",SimSun,serif;color:#111;font-size:14.5px;line-height:1.9}
+.rs-title{text-align:center;margin:36px 0 28px}
+.rs-title h1{font-size:24px;font-weight:700;letter-spacing:3px;line-height:1.8}
+.rs-title p{font-size:16px;letter-spacing:8px;margin-top:4px}
+.rs-metrics{font-size:14.5px;line-height:2.3;margin-bottom:20px}
+.rs-metrics b{font-size:15px}
+.rs-info{font-size:14px;line-height:2.15;margin-bottom:24px}
+.rs-info .li{display:flex}
+.rs-info .li .k{width:140px;flex:none}
+.rs-h2{font-size:15px;font-weight:700;margin:26px 0 10px;letter-spacing:2px}
+.rs-sheet table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 16px}
+.rs-sheet td,.rs-sheet th{border:1px solid #333;padding:6px 10px;text-align:left;font-weight:400}
+.rs-sheet th{background:#f2f2f2;font-weight:700}
+.rs-verdict{font-weight:700}
+.rs-note{font-size:12.5px;color:#444;line-height:2;margin-top:6px}
+.rs-detail .detail-item{border-bottom:1px solid #999;border-left:3px solid #999;padding:8px 12px;font-size:12.5px;background:#fff}
+.rs-detail .detail-item.dup{border-left-color:#8b1a1a}
+.rs-detail .detail-item.ai{border-left-color:#8a6a10}
+.rs-detail .tag{font-weight:700;margin-right:10px;font-size:12px}
+.rs-detail .tag-r{color:#8b1a1a}
+.rs-detail .tag-a{color:#8a6a10}
+.rs-detail .why{color:#555;font-size:11.5px;margin-top:2px}
+.rs-annotated{border:1px solid #333;padding:10px 12px;font-size:13px;line-height:2;background:#fff}
+.rs-annotated>div{padding:1px 6px}
+.rs-annotated .mk-dup{background:#f3e3e3}
+.rs-annotated .mk-ai{background:#f3ecda}
+</style>`;
+  return `${style}<div class="rs-sheet">
+<div class="rs-title">
+  <h1>文枢检测[演示版]论文检测报告</h1>
+  <p>${detailed ? "详　细　版" : "简明打印版"}</p>
+</div>
+<div class="rs-metrics">
+  查重率（总文字复制比）：<b>${res.dup.rate}%</b><br>
+  AI 生成内容疑似度：<b>${a.score}%</b><br>
+  判定阈值：总文字复制比 &lt; 10%，AI 生成内容疑似度 &lt; 15%
+</div>
+<div class="rs-info">
+  <div class="li"><span class="k">检测文本题目:</span><span>${title.replace(/</g,"&lt;")}</span></div>
+  <div class="li"><span class="k">报告编号:</span><span>${id}</span></div>
+  <div class="li"><span class="k">检测文本字数:</span><span>${res.dup.total}</span></div>
+  <div class="li"><span class="k">段落个数:</span><span>${paras}</span></div>
+  <div class="li"><span class="k">句子个数:</span><span>${sents}</span></div>
+  <div class="li"><span class="k">送检时间:</span><span>${now.toLocaleString("zh-CN")}</span></div>
+  <div class="li"><span class="k">检测算法:</span><span>13 字指纹相似度比对 + AI 文风统计模型 v2.3</span></div>
+</div>
+<div class="rs-h2">文本统计</div>
+<table>
+  <tr><th>总字数（去空白）</th><th>段落个数</th><th>句子个数</th><th>疑似重复字符</th><th>AI特征句数</th><th>句长变异系数</th><th>平均句长</th></tr>
+  <tr><td>${res.dup.total}</td><td>${paras}</td><td>${sents}</td><td>${res.dup.dupChars}</td><td>${res.flags.length}</td><td>${a?a.cv.toFixed(2):"-"}</td><td>${a?a.mean.toFixed(0)+" 字":"-"}</td></tr>
+</table>
+<div class="rs-h2">AI 文风特征分解</div>
+<table>
+  <tr><th>句长节奏均匀性</th><th>模板连接词密度</th><th>个人化语迹缺失度</th><th>高频词集中度</th><th>标点单一性</th><th>句子碎片化</th></tr>
+  <tr><td>${a.detail.rhythm}%</td><td>${a.detail.conn}%</td><td>${a.detail.personal}%</td><td>${a.detail.vocab}%</td><td>${a.detail.punct}%</td><td>${a.detail.choppy}%</td></tr>
+</table>
+${detailed ? `
+<div class="rs-h2">疑似片段与特征句明细（节选）</div>
+<div class="rs-detail">${detailList(res, 8, 12)}</div>
+<p class="rs-note">注：上表仅节选检出片段中靠前的部分；重复片段为与语料指纹重合或文内重复的连续文本，特征句为命中模板化表述或机器句式特征的句子。</p>
+<div class="rs-h2">全文逐句标注</div>
+<p class="rs-note"><span style="background:#f3e3e3">浅红底色</span>＝疑似重复片段；<span style="background:#f3ecda">浅橙底色</span>＝AI 文风特征句；无底色部分未检出明显特征。</p>
+<div class="rs-annotated">${buildAnnotatedBlocks(res)}</div>
+` : ""}
+<div class="rs-h2">结论说明</div>
+<p class="rs-note">本报告基于内置演示语料库的指纹匹配与文风统计特征计算。检测指标为：总文字复制比与 AI 生成内容疑似度，判定阈值分别为 10% 与 15%，送检文本实际测定值见首页指标栏。<br>
+注：AI 疑似度检测可有效识别文本是否部分或全部由 AI 模型生成，检测结果与论文质量无关，仅表示文中内容片段存在 AI 生成可能性的概率；报告结果仅供写作自查参考，不构成任何官方机构的认定结论。</p>
+</div>`;
+}
+
+function buildExportHtml(res, id, detailed = false){
+  return `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文枢检测报告 ${id}</title></head>
+<body style="margin:0;background:#e8e8e8"><div style="max-width:860px;margin:24px auto;background:#fff;box-shadow:0 0 4px rgba(0,0,0,.15)">
+${buildExportInner(res,id,detailed)}
+</div></body></html>`;
+}
+
+function downloadBlob(blob, filename){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
+}
+
+// —— PDF 导出：html2pdf 引擎按需加载，失败自动降级为 HTML ——
+function loadScriptOnce(src, key){
+  return new Promise((ok,bad)=>{
+    if(window[key]) return ok();
+    const s=document.createElement("script");
+    s.src=src; s.onload=()=>{window[key]=true;ok();}; s.onerror=bad;
+    document.head.appendChild(s);
+  });
+}
+async function exportPdf(detailed = false){
+  if(!LAST){ alert("请先完成一次检测，再导出报告"); return; }
+  const btn = detailed ? $("btnPdfDetail") : $("btnPdf");
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "正在生成 PDF…";
+  const prefix = detailed ? "文枢检测报告_详细版_" : "文枢检测报告_";
+  try{
+    await loadScriptOnce("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js","__h2cLoaded");
+    await loadScriptOnce("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js","__jsPdfLoaded");
+    // 关键：用 absolute（文档坐标）而非 fixed，避免滚动导致截到空白区域；
+    // z-index:-1 使其隐藏在页面背景之后，但元素本身有真实布局尺寸
+    const holder = document.createElement("div");
+    holder.style.cssText = "position:absolute;top:0;left:0;width:820px;z-index:-1;background:#ffffff;";
+    holder.innerHTML = buildExportInner(LAST, LAST_ID, detailed);
+    document.body.appendChild(holder);
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,200)));
+    // 量取正文行高，用于分页时按整行对齐，避免把文字行拦腰切断
+    const probe = holder.querySelector("p, td, div") || holder;
+    const lineHeight = parseFloat(getComputedStyle(probe).lineHeight) || 0;
+    // 渲染 + 空白校验：整页接近全白则判定失败
+    const canvas = await window.html2canvas(holder, { scale: 2, backgroundColor: "#ffffff" });
+    const ctx = canvas.getContext("2d");
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonWhite = 0;
+    for(let i=0;i<d.length;i+=400){ if(d[i]<235 || d[i+1]<235 || d[i+2]<235) nonWhite++; }
+    if(nonWhite < 80) throw new Error("render-blank");
+    // 手工分页：A4 纵向，内容宽 198mm（左右各留 6mm），按像素切片逐页写入
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const margin = 6, imgW = 210 - margin*2, imgHMax = 297 - margin*2;
+    const pxPerMm = canvas.width / imgW;
+    let pageHpx = Math.floor(imgHMax * pxPerMm);
+    // 分页边界对齐整行（canvas 为 2x 渲染，行高需乘 2），保证不会出现半行文字
+    if(lineHeight > 0){
+      const lhCanvas = lineHeight * 2;
+      pageHpx = Math.floor(pageHpx / lhCanvas) * lhCanvas;
+    }
+    let y = 0, first = true;
+    while(y < canvas.height){
+      const sliceH = Math.min(pageHpx, canvas.height - y);
+      const c2 = document.createElement("canvas");
+      c2.width = canvas.width; c2.height = sliceH;
+      const c2ctx = c2.getContext("2d");
+      c2ctx.fillStyle = "#ffffff"; c2ctx.fillRect(0, 0, c2.width, c2.height);
+      c2ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+      if(!first) pdf.addPage();
+      pdf.addImage(c2.toDataURL("image/jpeg", 0.95), "JPEG", margin, margin, imgW, sliceH/pxPerMm);
+      first = false; y += sliceH;
+    }
+    pdf.save(prefix + LAST_ID + ".pdf");
+    holder.remove();
+  }catch(err){
+    console.error("PDF 生成失败原因:", err && (err.message || err));
+    // 任何渲染失败：降级导出 HTML 报告，绝不输出空白 PDF
+    downloadBlob(new Blob(["\ufeff"+buildExportHtml(LAST, LAST_ID, detailed)], {type:"text/html;charset=utf-8"}),
+      prefix + LAST_ID + ".html");
+    alert("PDF 生成组件本次渲染失败，已自动改为导出 HTML 报告（用浏览器打开后可另存为 PDF）。");
+  }
+  btn.disabled = false; btn.textContent = label;
+}
+
+// —— AI 降重指令文件导出 ——
+function buildRewritePrompt(text){
+return `这一段文字被检测出来疑似使用了 AIGC，请把它改得更口语化、更流畅，使其更贴近真实人类的写作风格，按照知网 AIGC 检测逻辑去避免疑似 AIGC 生成，目标：查重复制比低于 10%，AI 生成内容疑似度低于 15%。同时遵循以下要求：
+
+【必须遵守】
+1. 不改变原文的观点、论证顺序、章节标题和所有专有名词（片名、人名、书名、引用出处），不编造原文没有的新内容；你觉得没必要保留的地方可以删减，但整体结构与篇幅大体相当。
+2. 全文任何位置都不得出现与原文连续 13 字以上完全相同的片段，这是查重命中的红线。
+3. 改写后要通俗易懂，不要大白话，也不要太专业。
+
+【具体改写手法（逐条执行）】
+一、适度添加"的、了、到、过、会、有、能、把"这类虚词，把这种废话字揉进句子里，让行文松弛自然、更像随手写出来的。
+二、把"首先、其次、最后"这种词语删了，可以用"一是、二是、三是""一方面、另一方面""第一点（个方面）、第二点（个方面）、第三点（个方面）"代替，在不改变原意的情况下把这段话变得通俗易懂。
+三、减少句号的使用，用逗号或者分号代替，把碎短句连成流畅的长句。
+四、把短句合并成长句，经常出现的词换成同义词，把比较标准正式的词换成简单易懂的代替。
+五、把句子的语序调整，如"产量提升了40%"改成"提升了40%的产量"等，把字句、被动句交换使用等等，如"40%的产量得到了提升"之类的。
+六、不要太过于口语化，不要使用儿化音，譬如"里头""这块儿"等词；不要用"大家""我们"这样的词；不要使用刻意的倒装句。
+
+【输出要求】
+直接输出改写后的全文，按原章节结构分段，不要输出任何解释、前言或修改对照说明。
+
+【待改写文本】
+${text}`;
+}
+function exportPrompt(){
+  const text = LAST ? LAST.text : $("input").value;
+  if(dsNormalize(text).length<80){ alert("请先粘贴论文全文（或完成一次检测），再导出指令文件"); return; }
+  const d = new Date();
+  const stamp = d.toISOString().slice(0,10).replace(/-/g,"");
+  downloadBlob(new Blob(["\ufeff"+buildRewritePrompt(text)], {type:"text/plain;charset=utf-8"}),
+    "AI降重指令_" + stamp + ".txt");
+}
+
+const SCAN_STEPS = ["文本预处理与分句","提取 13 字指纹片段","比对内置语料库","AI 文风特征统计","汇总评分并生成报告"];
+async function runScan(text){
+  $("scanBox").style.display="block";
+  $("result").style.display="none";
+  for(let i=0;i<SCAN_STEPS.length;i++){
+    const el=document.createElement("div");
+    el.className="step on"; el.innerHTML=`<span class="dot"></span>${SCAN_STEPS[i]}`;
+    $("scanSteps").appendChild(el);
+    $("scanBar").style.width=((i+1)/SCAN_STEPS.length*100)+"%";
+    await new Promise(r=>setTimeout(r,380));
+    el.className="step done"; el.innerHTML=`<span class="dot"></span>✓ ${SCAN_STEPS[i]}`;
+  }
+  await new Promise(r=>setTimeout(r,250));
+  $("scanBox").style.display="none";
+  $("scanSteps").innerHTML=""; $("scanBar").style.width="0";
+  showResult(text);
+}
+
+function showResult(text){
+  const res = dsRunFull(text);
+  LAST = res;
+  const id = "WSD-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + String(Math.floor(Math.random()*9000)+1000);
+  LAST_ID = id;
+  LAST_PARTS = { detail: detailList(res), annot: buildAnnotated(res), sugg: suggestions(res) };
+  $("reportId").textContent = "报告编号 "+id+" · 判定阈值：查重率低于 10%，AI 疑似度低于 15%";
+  $("g1").innerHTML = metricNumHTML(res.dup.rate, DUP_THRESHOLD);
+  $("v1").textContent = verdictText(res.dup.rate, DUP_THRESHOLD);
+  $("v1").className = "verdict " + scoreClass(res.dup.rate, DUP_THRESHOLD);
+  $("g2").innerHTML = metricNumHTML(res.ai.score, AI_THRESHOLD);
+  $("v2").textContent = verdictText(res.ai.score, AI_THRESHOLD);
+  $("v2").className = "verdict " + scoreClass(res.ai.score, AI_THRESHOLD);
+  $("stats").innerHTML = statGrid(res);
+  $("detailList").innerHTML = LAST_PARTS.detail;
+  $("annotated").innerHTML = LAST_PARTS.annot;
+  $("suggestions").innerHTML = LAST_PARTS.sugg;
+  $("result").style.display="block";
+  $("result").scrollIntoView({behavior:"smooth"});
+}
+
+function metaInfo(text){
+  const n = dsNormalize(text).length;
+  $("meta").innerHTML = n>0 ? `当前文本 <b>${n}</b> 字 · 约 ${Math.ceil(n/500)} 页（500字/页）` : "";
+}
+
+$("btnRun").addEventListener("click", ()=>{
+  const t = $("input").value.trim();
+  if(dsNormalize(t).length<80){ alert("请输入至少 80 字的文本再进行检测"); return; }
+  metaInfo(t); runScan(t);
+});
+$("btnOrig").addEventListener("click", ()=>{ $("input").value = SAMPLE_ORIG; metaInfo(SAMPLE_ORIG); });
+$("btnRev").addEventListener("click", ()=>{ $("input").value = SAMPLE_REV; metaInfo(SAMPLE_REV); });
+$("btnFile").addEventListener("click", ()=>$("file").click());
+$("btnPdf").addEventListener("click", ()=>exportPdf(false));
+$("btnPdfDetail").addEventListener("click", ()=>exportPdf(true));
+$("btnPrompt").addEventListener("click", exportPrompt);
+$("input").addEventListener("input", e=>metaInfo(e.target.value));
+$("file").addEventListener("change", async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  if(f.name.toLowerCase().endsWith(".txt")){
+    $("input").value = await f.text(); metaInfo($("input").value);
+  } else if(f.name.toLowerCase().endsWith(".docx")){
+    try{
+      if(typeof mammoth === "undefined"){
+        const s=document.createElement("script");
+        s.src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js";
+        document.head.appendChild(s);
+        await new Promise((ok,bad)=>{s.onload=ok;s.onerror=bad;});
+      }
+      const buf = await f.arrayBuffer();
+      const r = await mammoth.extractRawText({arrayBuffer:buf});
+      $("input").value = r.value; metaInfo(r.value);
+    }catch(err){ alert("docx 解析失败（需联网加载解析组件），请直接复制粘贴文本内容。"); }
+  } else alert("仅支持 .txt 与 .docx 文件");
+  e.target.value="";
+});
+</script>
+</body>
+</html>
