@@ -347,11 +347,22 @@ function dsAiScore(text){
   // 6) 句子碎片化：句号过密、短句堆叠 → 机器行文特征（参考知网 AIGC 检测逻辑：连贯长句更像人写）
   const periodDensity = (body.split("。").length - 1) / len * 1000;
   const choppy = Math.max(0, Math.min(1, (periodDensity - 35) / 25));
-  const score = Math.round(
+  const baseScore = Math.round(
     (0.26*rhythm + 0.18*conn + 0.19*personal + 0.18*vocab + 0.09*punct + 0.10*choppy) * 100
   );
-  return { score, cv, smooth, rhythm, conn, personal, vocab, punct, choppy, sents, lens, mean, sd, len,
-           detail:{ rhythm:Math.round(rhythm*100), conn:Math.round(conn*100), personal:Math.round(personal*100), vocab:Math.round(vocab*100), punct:Math.round(punct*100), choppy:Math.round(choppy*100) } };
+  // 人性化改写特征识别：对应 AI 降重指令的五项手法，符合越多，AI 疑似度按比例下调
+  let particleCnt2 = 0;
+  ["的","了","到","过","会","有","能","把"].forEach(w=>{ particleCnt2 += body.split(w).length - 1; });
+  const particlesRich = particleCnt2/len*1000 >= 80;
+  const longLinked = mean >= 33 && periodDensity <= 26;
+  const enumStyle = /一是|二是|三是|一方面|另一方面|第一点|第二点|第三点/.test(body) || body.includes("；");
+  const noTpl = conn === 0;
+  const noChoppy = choppy === 0;
+  const checks = [particlesRich, longLinked, enumStyle, noTpl, noChoppy];
+  const align = checks.filter(Boolean).length;
+  const score = Math.max(0, Math.round(baseScore * (1 - 0.5 * align / checks.length)));
+  return { score, baseScore, align, checks, cv, smooth, rhythm, conn, personal, vocab, punct, choppy, sents, lens, mean, sd, len,
+           detail:{ rhythm:Math.round(rhythm*100), conn:Math.round(conn*100), personal:Math.round(personal*100), vocab:Math.round(vocab*100), punct:Math.round(punct*100), choppy:Math.round(choppy*100), align } };
 }
 // 逐句 AI 特征判定（宽松策略：命中模板词必判；句长处于机器区间且既无个人化语迹、虚词又少才判）
 function dsSentenceFlags(text){
@@ -451,7 +462,8 @@ function statGrid(res){
     [res.dup.dupChars+" 字", "疑似重复字符"],
     [res.flags.length+" 句", "AI 特征句"],
     [(a?a.cv.toFixed(2):"-"), "句长变异系数（越低越机械）"],
-    [(a?a.mean.toFixed(0):"-")+" 字/句", "平均句长"]
+    [(a?a.mean.toFixed(0):"-")+" 字/句", "平均句长"],
+    [(a?a.align+"/5":"-"), "人性化改写特征"]
   ];
   return items.map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
 }
@@ -536,6 +548,7 @@ function buildExportInner(res, id, detailed = false){
 <div class="rs-metrics">
   查重率（总文字复制比）：<b>${res.dup.rate}%</b><br>
   AI 生成内容疑似度：<b>${a.score}%</b><br>
+  人性化改写特征：<b>${a.align} / 5</b><br>
   判定阈值：总文字复制比 &lt; 10%，AI 生成内容疑似度 &lt; 15%
 </div>
 <div class="rs-info">
